@@ -84,11 +84,11 @@ GitHub Actions가 브랜치를 생성하고 PR을 오픈/머지할 수 있도록
 아래 테이블은 매일 머지되는 일일 연구 및 학습 기록으로 자동 갱신됩니다.
 
 <!-- DAILY_ARCHIVE_START -->
-**Total Records**: `0` | **Domains**: `No records yet`
+**Total Records**: `1` | **Domains**: `General Tech: 1`
 
 | Date | Domain | Title | File |
 | :--- | :--- | :--- | :--- |
-| - | - | *No daily records committed yet.* | - |
+| `2026-10-26` | **General Tech** | Hi! | [View Document](records/2026/10/2026-10-26-hi.md) |
 <!-- DAILY_ARCHIVE_END -->
 
 ---
