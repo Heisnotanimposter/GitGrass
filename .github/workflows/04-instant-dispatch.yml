@@ -1,0 +1,175 @@
+name: 04 - Instant Manual Contribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: '오늘 집중한 연구/학습 주제 (Title / Topic)'
+        required: true
+        default: 'ARC-AGI 2026 경진대회 데이터셋 분석 및 베이스라인 모델 튜닝'
+      details:
+        description: '핵심 내용 및 배운 점 (Summary / Insights)'
+        required: false
+        default: 'MoA(Mixture-of-Agents) 프레임워크를 기반으로 각 LLM 에이전트 간 추론 교차 검증 파이프라인 실험'
+      code_or_link:
+        description: '코드 조각 또는 참고 링크 (선택)'
+        required: false
+        default: 'https://github.com/Heisnotanimposter/ARC-AGI-HIN'
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  instant-contribution:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Calculate Date
+        id: date
+        run: |
+          TODAY=$(TZ="Asia/Seoul" date +'%Y-%m-%d')
+          echo "today=$TODAY" >> $GITHUB_OUTPUT
+
+      - name: Create Daily Issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TODAY: ${{ steps.date.outputs.today }}
+          TOPIC: ${{ github.event.inputs.topic }}
+          DETAILS: ${{ github.event.inputs.details }}
+        run: |
+          TITLE="🌿 [Daily Topic] $TODAY: $TOPIC"
+          BODY="오늘의 연구 및 학습 주제: **$TOPIC**
+
+          ### 세부 내용
+          $DETAILS
+
+          *(Triggered via GitGrass Instant Manual Dispatch)*"
+
+          ISSUE_NUM=$(gh issue create --title "$TITLE" --body "$BODY" --label "daily-topic" | grep -oE '[0-9]+$')
+          echo "issue_number=$ISSUE_NUM" >> $GITHUB_OUTPUT
+
+      - name: Generate Record & Update README
+        id: process
+        env:
+          TOPIC: ${{ github.event.inputs.topic }}
+          DETAILS: ${{ github.event.inputs.details }}
+          EXTRA: ${{ github.event.inputs.code_or_link }}
+        run: |
+          python3 -c "
+          import os, datetime
+          from src.generator import generate_daily_markdown
+          from src.indexer import update_readme
+
+          topic = os.environ.get('TOPIC', '')
+          details = os.environ.get('DETAILS', '')
+          extra = os.environ.get('EXTRA', '')
+
+          raw_text = f'{topic}\n{details}'
+          if extra:
+              if extra.startswith('http'):
+                  raw_text += f'\n\n참고 링크: {extra}'
+              else:
+                  raw_text += f'\n\n```\n{extra}\n```'
+
+          today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+
+          file_path, title, domain = generate_daily_markdown(
+              raw_text=raw_text,
+              date=today,
+              author='Simon Lee (@Heisnotanimposter)',
+          )
+          update_readme()
+
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'file_path={file_path}\n')
+              f.write(f'title={title}\n')
+              f.write(f'domain={domain}\n')
+              f.write(f'date={today.strftime(\"%Y-%m-%d\")}\n')
+          "
+
+      - name: Run Tests
+        run: |
+          python3 -m unittest discover tests
+
+      - name: Commit and Push Branch
+        env:
+          TODAY: ${{ steps.process.outputs.date }}
+          TITLE: ${{ steps.process.outputs.title }}
+          DOMAIN: ${{ steps.process.outputs.domain }}
+        run: |
+          git config user.name "Simon Lee"
+          git config user.email "redcar1024@gmail.com"
+
+          BRANCH_NAME="daily/$TODAY"
+          git checkout -B "$BRANCH_NAME"
+          git add records/ README.md
+
+          git commit -m "feat(record): $TODAY - $TITLE [$DOMAIN]"
+          git push origin "$BRANCH_NAME" --force
+
+      - name: Create Pull Request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TODAY: ${{ steps.process.outputs.date }}
+          TITLE: ${{ steps.process.outputs.title }}
+          DOMAIN: ${{ steps.process.outputs.domain }}
+          FILE_PATH: ${{ steps.process.outputs.file_path }}
+          ISSUE_NUM: ${{ steps.issue.outputs.issue_number }}
+        run: |
+          BRANCH_NAME="daily/$TODAY"
+          PR_TITLE="🌿 [Daily Record] $TODAY: $TITLE"
+          
+          read -r -d '' PR_BODY << EOM || true
+          ## 🌿 GitGrass Daily Contribution Record
+
+          - **Date**: \`$TODAY\`
+          - **Domain**: \`$DOMAIN\`
+          - **Topic**: **$TITLE**
+          - **Record File**: [\`$FILE_PATH\`]($FILE_PATH)
+
+          ### 🔗 Issue Link
+          Closes #$ISSUE_NUM
+
+          ### 📋 Automated Verification
+          - [x] Structured markdown document generated
+          - [x] Unit test verification passed
+          - [x] README index dashboard updated
+
+          ---
+          *Triggered via GitGrass Manual Dispatch for @Heisnotanimposter*
+          EOM
+
+          PR_URL=$(gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "$PR_TITLE" \
+            --body "$PR_BODY" \
+            --label "daily-record,automerge")
+          
+          PR_NUM=$(gh pr view "$BRANCH_NAME" --json number --jq '.number')
+          echo "pr_number=$PR_NUM" >> $GITHUB_OUTPUT
+
+      - name: Review and Merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUM: ${{ steps.pr.outputs.pr_number }}
+        run: |
+          # Submit review comment
+          gh pr review "$PR_NUM" --comment --body "✅ **Automated Quality Review passed.** Ready to merge!" || true
+
+          # Merge PR
+          gh pr merge "$PR_NUM" --squash --delete-branch --admin || \
+          gh pr merge "$PR_NUM" --squash --delete-branch

@@ -1,0 +1,70 @@
+name: 01 - Morning Prompt (Daily Question)
+
+on:
+  schedule:
+    # 23:30 UTC = 08:30 KST (매일 아침 08:30 한국 시간)
+    - cron: '30 23 * * *'
+  workflow_dispatch: # 수동 테스트 가능
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  ask-daily-question:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Calculate today date (KST)
+        id: date
+        run: |
+          # UTC+9 for KST
+          TODAY=$(TZ="Asia/Seoul" date +'%Y-%m-%d')
+          echo "today=$TODAY" >> $GITHUB_OUTPUT
+
+      - name: Check if today issue already exists
+        id: check_issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TODAY="${{ steps.date.outputs.today }}"
+          EXISTING=$(gh issue list --search "[Daily Topic] $TODAY in:title" --state all --json number --jq '.[0].number')
+          if [ -n "$EXISTING" ]; then
+            echo "already_exists=true" >> $GITHUB_OUTPUT
+            echo "Issue already exists: #$EXISTING"
+          else
+            echo "already_exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Daily Question Issue
+        if: steps.check_issue.outputs.already_exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TODAY="${{ steps.date.outputs.today }}"
+          TITLE="🌿 [Daily Topic] $TODAY: 오늘의 연구 및 학습 과제를 남겨주세요"
+          
+          read -r -d '' BODY << EOM || true
+          좋은 아침입니다, @Heisnotanimposter 님! 🌿
+
+          오늘의 **GitGrass 4대 잔디(Issue · Commit · PR · Review)** 달성을 위한 일일 질문입니다.
+          스마트폰 GitHub 모바일 앱 또는 웹 브라우저에서 **이 이슈에 댓글(Comment)**로 오늘 진행할 연구나 학습 내용을 자유롭게 한두 줄 남겨주세요!
+
+          댓글이 등록되는 즉시 GitHub Actions가 자동으로 브랜치 생성 ➔ 커밋 ➔ PR ➔ 코드 리뷰 ➔ 머지까지 완전 자동으로 수행합니다.
+
+          ---
+          ### 💡 답변 가이드 (자유 서술 가능)
+          - **1. 집중 분야**: (예: AI/ML, Rust, Algorithm, Web, Quant, CS 등)
+          - **2. 핵심 내용 / 배운 점**: (예: Torchtitan FSDP2 분산 학습 메모리 절감 기법 분석)
+          - **3. 코드 조각 또는 참고 링크**: (선택 사항)
+
+          ---
+          > 📱 *노트북 전원이 꺼져 있어도 스마트폰에서 댓글만 달면 4대 컨트리뷰션이 100% 반영됩니다.*
+          EOM
+
+          gh issue create \
+            --title "$TITLE" \
+            --body "$BODY" \
+            --label "daily-topic"

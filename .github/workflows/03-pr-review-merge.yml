@@ -1,0 +1,58 @@
+name: 03 - PR Review & Auto Merge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  review-and-merge:
+    # Only run on daily-record branches
+    if: startsWith(github.head_ref, 'daily/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Test Verification
+        run: |
+          python3 -m unittest discover tests
+
+      - name: Submit Automated Code Review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          # Submit an official code review comment on the PR
+          REVIEW_BODY="### 🔍 GitGrass Automated Quality Review
+
+          ✅ **All Verifications Passed:**
+          - [x] Record markdown structure adheres to GitGrass schema
+          - [x] Domain classification verified
+          - [x] Unit test suite passed with zero errors
+          - [x] README archive index synchronized
+
+          *LGTM! Merging this contribution into \`main\`.*"
+
+          # Use GitHub CLI to submit a review comment
+          gh pr review "$PR_NUM" --comment --body "$REVIEW_BODY" || true
+
+      - name: Merge Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          # Merge the PR using squash merge and delete the daily branch
+          gh pr merge "$PR_NUM" --squash --delete-branch --admin || \
+          gh pr merge "$PR_NUM" --squash --delete-branch

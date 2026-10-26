@@ -1,0 +1,146 @@
+name: 02 - Process Daily Answer & Create PR
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  generate-and-create-pr:
+    # Only run on comments in daily topic issues, made by Heisnotanimposter, not bot
+    if: >
+      contains(github.event.issue.title, '[Daily Topic]') &&
+      github.event.comment.user.type != 'Bot' &&
+      (github.event.comment.user.login == 'Heisnotanimposter' || github.event.comment.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Process Answer and Generate Record
+        id: process
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 -c "
+          import os, datetime, json
+          from pathlib import Path
+          from src.generator import generate_daily_markdown
+          from src.indexer import update_readme
+
+          raw_text = os.environ.get('COMMENT_BODY', '')
+          today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date()
+
+          file_path, title, domain = generate_daily_markdown(
+              raw_text=raw_text,
+              date=today,
+              author='Simon Lee (@Heisnotanimposter)',
+          )
+          update_readme()
+
+          # Output for next steps
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'file_path={file_path}\n')
+              f.write(f'title={title}\n')
+              f.write(f'domain={domain}\n')
+              f.write(f'date={today.strftime(\"%Y-%m-%d\")}\n')
+          "
+
+      - name: Run Quality Verification Tests
+        run: |
+          python3 -m unittest discover tests
+
+      - name: Commit and Push Branch
+        env:
+          TODAY: ${{ steps.process.outputs.date }}
+          TITLE: ${{ steps.process.outputs.title }}
+          DOMAIN: ${{ steps.process.outputs.domain }}
+        run: |
+          git config user.name "Simon Lee"
+          git config user.email "redcar1024@gmail.com"
+
+          BRANCH_NAME="daily/$TODAY"
+          git checkout -B "$BRANCH_NAME"
+          git add records/ README.md
+          
+          # Check if there are changes to commit
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "feat(record): $TODAY - $TITLE [$DOMAIN]"
+          git push origin "$BRANCH_NAME" --force
+
+      - name: Create Pull Request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TODAY: ${{ steps.process.outputs.date }}
+          TITLE: ${{ steps.process.outputs.title }}
+          DOMAIN: ${{ steps.process.outputs.domain }}
+          FILE_PATH: ${{ steps.process.outputs.file_path }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          BRANCH_NAME="daily/$TODAY"
+          PR_TITLE="🌿 [Daily Record] $TODAY: $TITLE"
+          
+          read -r -d '' PR_BODY << EOM || true
+          ## 🌿 GitGrass Daily Contribution Record
+
+          - **Date**: \`$TODAY\`
+          - **Domain**: \`$DOMAIN\`
+          - **Topic**: **$TITLE**
+          - **Record File**: [\`$FILE_PATH\`]($FILE_PATH)
+
+          ### 🔗 Issue Link
+          Closes #$ISSUE_NUM
+
+          ### 📋 Automated Verification
+          - [x] Structured markdown document generated
+          - [x] Unit test verification passed
+          - [x] README index dashboard updated
+          - [x] Ready for automated code review & merge
+
+          ---
+          *Automated by GitGrass for @Heisnotanimposter*
+          EOM
+
+          # Create PR if not already exists
+          EXISTING_PR=$(gh pr list --head "$BRANCH_NAME" --json number --jq '.[0].number')
+          if [ -z "$EXISTING_PR" ]; then
+            PR_URL=$(gh pr create \
+              --base main \
+              --head "$BRANCH_NAME" \
+              --title "$PR_TITLE" \
+              --body "$PR_BODY" \
+              --label "daily-record,automerge")
+            PR_NUM=$(gh pr view "$BRANCH_NAME" --json number --jq '.number')
+          else
+            PR_NUM=$EXISTING_PR
+          fi
+          echo "pr_number=$PR_NUM" >> $GITHUB_OUTPUT
+
+      - name: Notify on Issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+          PR_NUM: ${{ steps.pr.outputs.pr_number }}
+        run: |
+          gh issue comment "$ISSUE_NUM" --body "🎉 **답변이 성공적으로 접수되었습니다!**
+          
+          - 📝 **생성된 PR**: #$PR_NUM
+          - 🔍 곧 자동화된 코드 검증, 리뷰 제출 및 메인 브랜치 병합이 진행됩니다.
+          - 🌿 완료 시 이 이슈는 자동으로 닫히며 오늘의 4대 잔디가 완성됩니다."

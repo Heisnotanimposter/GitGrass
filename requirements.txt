@@ -1,0 +1,4 @@
+# GitGrass Dependencies
+# The core system relies purely on Python 3.8+ standard libraries.
+# Development and testing tools:
+pytest>=7.0.0

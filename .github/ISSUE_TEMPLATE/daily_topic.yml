@@ -1,0 +1,38 @@
+name: "🌿 Daily Topic (학습 및 연구 과제)"
+description: "오늘 진행할 엔지니어링/연구 과제를 등록하고 4대 잔디 파이프라인을 가동합니다."
+title: "🌿 [Daily Topic] YYYY-MM-DD: "
+labels: ["daily-topic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🌿 GitGrass 일일 엔지니어링 과제
+        오늘 진행할 연구, 알고리즘 풀이, 오픈소스 분석 등의 내용을 작성해 주세요.
+  - type: dropdown
+    id: domain
+    attributes:
+      label: 집중 도메인 (Domain)
+      description: 오늘 주로 작업할 엔지니어링 영역을 선택해 주세요.
+      options:
+        - AI/ML (LLM, SLM, PyTorch, Model Train/Eval)
+        - Systems & Rust (Linux Kernel, OS, Concurrency)
+        - Algorithms & CS (LeetCode, 백준, 자료구조)
+        - Web & Fullstack (React, Next.js, Django, API)
+        - Quant & Analytics (Trading, Backtesting, Data)
+        - DevOps & OpenSource (CI/CD, Git, Tooling)
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 핵심 내용 및 배운 점 (Summary / Insights)
+      description: 오늘 탐구한 기술적 개념이나 해결한 문제의 요약을 적어주세요.
+      placeholder: "예: Torchtitan FSDP2 분산 학습의 샤딩 전략을 분석하고 메모리 절감 효과를 측정함."
+    validations:
+      required: true
+  - type: textarea
+    id: code_or_link
+    attributes:
+      label: 코드 조각 또는 참고 링크 (선택)
+      description: 작성한 코드, 커밋 링크, 논문 또는 아티클 링크가 있다면 첨부해 주세요.
+      placeholder: "https://github.com/... 또는 코드 블록"
