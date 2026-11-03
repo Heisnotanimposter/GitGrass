@@ -84,10 +84,11 @@ GitHub Actions가 브랜치를 생성하고 PR을 오픈/머지할 수 있도록
 아래 테이블은 매일 머지되는 일일 연구 및 학습 기록으로 자동 갱신됩니다.
 
 <!-- DAILY_ARCHIVE_START -->
-**Total Records**: `1` | **Domains**: `General Tech: 1`
+**Total Records**: `2` | **Domains**: `Systems & Rust: 1` · `General Tech: 1`
 
 | Date | Domain | Title | File |
 | :--- | :--- | :--- | :--- |
+| `2026-11-03` | **Systems & Rust** | 도움이 필요한 오픈소스 프로젝트에 도움을 주고 최소 1회 이상의 pull request와 commit을 남기세요. (본인 레포지토리 포함) | [View Document](records/2026/11/2026-11-03-도움이-필요한-오픈소스-프로젝트에-도움을-주고-최소-1회-이상의-pull.md) |
 | `2026-10-26` | **General Tech** | Hi! | [View Document](records/2026/10/2026-10-26-hi.md) |
 <!-- DAILY_ARCHIVE_END -->
 
