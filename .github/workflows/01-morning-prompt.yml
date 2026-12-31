@@ -1,10 +1,9 @@
-name: 01 - Morning Prompt (Daily Question)
+name: 01 - Morning Prompt (On-Demand Question)
 
 on:
-  schedule:
-    # 23:30 UTC = 08:30 KST (매일 아침 08:30 한국 시간)
-    - cron: '30 23 * * *'
-  workflow_dispatch: # 수동 테스트 가능
+  # 무인 주기 실행(cron)을 비활성화해 GitHub Actions 무료 한도를 절약합니다.
+  # 필요할 때만 수동 실행(workflow_dispatch)으로 일일 과제 Issue를 생성하세요.
+  workflow_dispatch:
 
 permissions:
   contents: write
